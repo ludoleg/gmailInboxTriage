@@ -639,3 +639,58 @@ class TestInternalExecuteAction:
             text="📅 *Google Calendar event created*",
         )
         bot.update_message.assert_called_once()
+
+
+class TestMorningBriefWebUI:
+    def test_brief_html_renders_at_root_and_brief(
+        self, test_settings: Settings, tmp_path: Path
+    ) -> None:
+        cfg = _server_settings(test_settings)
+        app = create_app(
+            settings=cfg,
+            store=SQLiteStateStore(tmp_path / "state.db"),
+            action_service=MagicMock(),
+            slack_bot=MagicMock(),
+        )
+        client = TestClient(app)
+
+        for path in ("/", "/brief"):
+            resp = client.get(path)
+            assert resp.status_code == 200
+            assert "text/html" in resp.headers["content-type"]
+            assert "Morning Brief" in resp.text
+
+    def test_brief_api_requires_token_when_secret_configured(
+        self, test_settings: Settings, tmp_path: Path
+    ) -> None:
+        cfg = _server_settings(test_settings)
+        actions = MagicMock()
+        actions.handle_delete.return_value = ActionOutcome(
+            action="delete",
+            status_badge="🗑️ Moved to Trash",
+            slack_message="🗑️ Moved to Trash",
+            resource_id="thr-del-9",
+        )
+        app = create_app(
+            settings=cfg,
+            store=SQLiteStateStore(tmp_path / "state.db"),
+            action_service=actions,
+            slack_bot=MagicMock(),
+        )
+        client = TestClient(app)
+
+        assert client.get("/api/brief/latest").status_code == 401
+        assert client.post("/api/brief/action", json={"action": "delete", "thread_id": "thr-del-9"}).status_code == 401
+
+        ok_latest = client.get("/api/brief/latest", headers={"X-Brief-Token": INTERNAL_SECRET})
+        assert ok_latest.status_code == 200
+        assert ok_latest.json()["report"] is None
+
+        ok_del = client.post(
+            "/api/brief/action",
+            json={"action": "delete", "thread_id": "thr-del-9"},
+            headers={"X-Brief-Token": INTERNAL_SECRET},
+        )
+        assert ok_del.status_code == 200
+        assert ok_del.json()["action"] == "delete"
+        actions.handle_delete.assert_called_once_with("thr-del-9")

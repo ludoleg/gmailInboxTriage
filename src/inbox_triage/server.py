@@ -7,10 +7,12 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from inbox_triage.config import Settings
@@ -53,6 +55,15 @@ class InternalActionPayload(BaseModel):
     message_ts: str
     message_text: str = ""
     blocks: list[dict[str, Any]] = []
+
+
+class BriefActionRequest(BaseModel):
+    action: str
+    thread_id: str = ""
+    sender_email: str = ""
+
+
+_BRIEF_HTML_PATH = Path(__file__).resolve().parent / "web" / "brief.html"
 
 
 def _default_cloud_tasks_dispatcher(settings: Settings, payload: InternalActionPayload) -> None:
@@ -183,6 +194,81 @@ def create_app(
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    def _require_brief_auth(token_query: str | None, token_header: str | None) -> None:
+        """Gate private live brief endpoints behind INTERNAL_TASK_SECRET when configured."""
+        expected = cfg.internal_task_secret
+        if not expected:
+            return
+        supplied = token_header or token_query or ""
+        if not supplied or not hmac.compare_digest(expected, supplied):
+            raise HTTPException(status_code=401, detail="Brief access token required.")
+
+    @app.get("/", response_class=HTMLResponse)
+    @app.get("/brief", response_class=HTMLResponse)
+    def brief_page() -> HTMLResponse:
+        return HTMLResponse(_BRIEF_HTML_PATH.read_text(encoding="utf-8"))
+
+    @app.get("/api/brief/latest")
+    def api_brief_latest(
+        token: str | None = Query(default=None),
+        x_brief_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        _require_brief_auth(token, x_brief_token)
+        report = state_store.get_latest_report()
+        muted = state_store.list_muted_senders()
+        return {
+            "is_sample": False,
+            "report": report.model_dump(mode="json") if report is not None else None,
+            "muted_senders": [m.model_dump(mode="json") for m in muted],
+        }
+
+    @app.post("/api/brief/action")
+    def api_brief_action(
+        req: BriefActionRequest,
+        token: str | None = Query(default=None),
+        x_brief_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        _require_brief_auth(token, x_brief_token)
+        act = req.action.strip().lower()
+        if act == "archive":
+            outcome = actions.handle_archive(req.thread_id)
+        elif act == "delete":
+            outcome = actions.handle_delete(req.thread_id)
+        elif act == "mute":
+            outcome = actions.handle_mute(req.sender_email)
+        elif act == "draft_reply":
+            outcome = actions.handle_draft_reply(req.thread_id)
+        elif act == "task_event":
+            outcome = actions.handle_create_task_or_event(req.thread_id)
+        elif act == "unmute":
+            removed = state_store.unmute_sender(req.sender_email)
+            return {
+                "ok": True,
+                "removed": removed,
+                "status_badge": f"Unmuted {req.sender_email}",
+            }
+        else:
+            raise HTTPException(status_code=400, detail=f"Unsupported action: {req.action}")
+
+        return {
+            "ok": True,
+            "action": outcome.action,
+            "status_badge": outcome.status_badge,
+            "slack_message": outcome.slack_message,
+            "link_url": outcome.link_url,
+            "resource_id": outcome.resource_id,
+        }
+
+    @app.post("/api/brief/trigger")
+    def api_brief_trigger(
+        token: str | None = Query(default=None),
+        x_brief_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        _require_brief_auth(token, x_brief_token)
+        trigger_fn = job_trigger or (lambda h: _default_cloud_run_job_trigger(cfg, h))
+        op = trigger_fn(None)
+        return {"ok": True, "operation": op}
 
     @app.post("/slack/interactions")
     async def slack_interactions(

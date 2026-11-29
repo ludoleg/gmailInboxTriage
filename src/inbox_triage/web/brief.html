@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Morning Brief · Gmail Inbox Triage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F7F8FA;
+      --surface: #FFFFFF;
+      --surface-subtle: #EFF2F7;
+      --ink: #0F172A;
+      --ink-secondary: #334155;
+      --ink-muted: #475569;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --accent: #1D4ED8;
+      --accent-hover: #1E40AF;
+      --accent-soft: #EFF6FF;
+      --urgent: #B91C1C;
+      --urgent-soft: #FEF2F2;
+      --action: #B45309;
+      --action-soft: #FFFBEB;
+      --tech: #0F766E;
+      --tech-soft: #F0FDFA;
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+
+      --font-display: 'Newsreader', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+      /* Strict 3-size body scale below masthead/h1 */
+      --text-heading: 1.25rem;
+      --text-body: 0.96875rem;
+      --text-sm: 0.84375rem;
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --max-w: 1180px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+      transition: color 160ms var(--ease-out);
+    }
+
+    a:hover {
+      color: var(--accent-hover);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    button {
+      font-family: inherit;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    /* Single-line compact masthead */
+    .masthead {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(247, 248, 250, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid transparent;
+      transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+    }
+
+    .masthead.is-scrolled {
+      background: rgba(255, 255, 255, 0.96);
+      border-bottom-color: var(--border);
+    }
+
+    .masthead-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0.875rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    .wordmark {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    .edition-date {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .masthead-controls {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-shrink: 0;
+    }
+
+    /* Connected segmented tab control (non-button cluster) */
+    .segment-tabs {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-subtle);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .segment-tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 0.375rem 0.75rem;
+      border-radius: 6px;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .segment-tab:hover {
+      color: var(--ink);
+    }
+
+    .segment-tab[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .primary-cta {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 0.45rem 0.95rem;
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+
+    .primary-cta:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .primary-cta:active {
+      transform: translateY(1px);
+    }
+
+    .primary-cta:disabled {
+      opacity: 0.6;
+      cursor: progress;
+    }
+
+    /* Main editorial grid opening directly into live content */
+    .page-shell {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 1.75rem 1.5rem 4rem;
+    }
+
+    .edition-lead {
+      padding-bottom: 1.75rem;
+      border-bottom: 1px solid var(--border-strong);
+      margin-bottom: 2rem;
+    }
+
+    .edition-headline {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 3.6vw, 3rem);
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      margin: 0 0 0.875rem;
+      max-width: 28ch;
+    }
+
+    .edition-summary {
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+      margin: 0;
+      max-width: 65ch;
+      line-height: 1.65;
+    }
+
+    .content-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 3rem;
+      align-items: start;
+    }
+
+    /* Primary triage stream */
+    .stream-section {
+      margin-bottom: 2.5rem;
+    }
+
+    .stream-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 0.625rem;
+      border-bottom: 1px solid var(--border-strong);
+      margin-bottom: 0.25rem;
+    }
+
+    .section-title {
+      font-family: var(--font-sans);
+      font-size: var(--text-heading);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .section-count {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    /* Individual email dispatch row (clean editorial rules, zero nested card cages) */
+    .thread-row {
+      padding: 1.35rem 0 1.35rem 1rem;
+      border-bottom: 1px solid var(--border);
+      border-left: 3px solid transparent;
+      transition: opacity 220ms var(--ease-out), background-color 180ms var(--ease-out);
+    }
+
+    .thread-row.cat-urgent {
+      border-left-color: var(--urgent);
+    }
+
+    .thread-row.cat-action_required {
+      border-left-color: var(--action);
+    }
+
+    .thread-row.cat-technical_alert {
+      border-left-color: var(--tech);
+    }
+
+    .thread-row.cat-fyi {
+      border-left-color: var(--border-strong);
+    }
+
+    .thread-row.is-resolved {
+      opacity: 0.52;
+    }
+
+    .thread-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.5rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      margin-bottom: 0.3rem;
+    }
+
+    .thread-sender {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .thread-priority-label {
+      font-weight: 600;
+    }
+
+    .cat-urgent .thread-priority-label { color: var(--urgent); }
+    .cat-action_required .thread-priority-label { color: var(--action); }
+    .cat-technical_alert .thread-priority-label { color: var(--tech); }
+
+    .thread-subject {
+      font-family: var(--font-display);
+      font-size: var(--text-heading);
+      font-weight: 600;
+      line-height: 1.28;
+      letter-spacing: -0.015em;
+      margin: 0 0 0.5rem;
+      max-width: 60ch;
+    }
+
+    .thread-subject a {
+      color: var(--ink);
+    }
+
+    .thread-subject a:hover {
+      color: var(--accent);
+    }
+
+    .thread-summary {
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+      margin: 0 0 0.75rem;
+      max-width: 65ch;
+      line-height: 1.62;
+    }
+
+    .thread-details {
+      margin: 0 0 0.85rem;
+      padding-left: 1.15rem;
+      max-width: 65ch;
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+      line-height: 1.58;
+    }
+
+    .thread-details li {
+      margin-bottom: 0.25rem;
+    }
+
+    .detail-key {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Quiet inline action bar (no bordered button wall) */
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.5rem;
+      margin-top: 0.65rem;
+    }
+
+    .action-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .action-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--ink);
+    }
+
+    .action-btn.is-accent {
+      color: var(--accent);
+    }
+
+    .action-btn.is-accent:hover {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    .action-btn.is-danger {
+      color: var(--danger);
+    }
+
+    .action-btn.is-danger:hover {
+      background: var(--danger-soft);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.5;
+      cursor: progress;
+    }
+
+    .action-feedback {
+      margin-top: 0.6rem;
+      padding: 0.75rem 0.9rem;
+      background: var(--surface);
+      border-left: 3px solid var(--accent);
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+      max-width: 65ch;
+      white-space: pre-line;
+    }
+
+    .action-feedback.is-error {
+      border-left-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .action-status-line {
+      margin-top: 0.5rem;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    /* Quiet right rail */
+    .brief-rail {
+      position: sticky;
+      top: 4.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.75rem;
+    }
+
+    .rail-block {
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-strong);
+    }
+
+    .rail-block:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .rail-heading {
+      font-size: var(--text-heading);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      margin: 0 0 0.75rem;
+    }
+
+    .tally-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .tally-item {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+    }
+
+    .tally-item:last-child {
+      border-bottom: 0;
+    }
+
+    .tally-value {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .rail-notes {
+      margin: 0;
+      padding-left: 1.1rem;
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+      line-height: 1.58;
+    }
+
+    .rail-notes li {
+      margin-bottom: 0.5rem;
+    }
+
+    .muted-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .muted-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: var(--text-sm);
+      color: var(--ink-secondary);
+    }
+
+    .muted-row:last-child {
+      border-bottom: 0;
+    }
+
+    .muted-email {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .unmute-link {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 0.15rem 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .unmute-link:hover {
+      text-decoration: underline;
+    }
+
+    .rail-meta {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    .empty-state {
+      padding: 2.5rem 0;
+      font-size: var(--text-body);
+      color: var(--ink-secondary);
+    }
+
+    .toast {
+      position: fixed;
+      right: 1.5rem;
+      bottom: 1.5rem;
+      z-index: 50;
+      background: var(--ink);
+      color: #FFFFFF;
+      padding: 0.75rem 1.1rem;
+      border-radius: 8px;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    @media (max-width: 960px) {
+      .content-grid {
+        grid-template-columns: 1fr;
+        gap: 2.5rem;
+      }
+
+      .brief-rail {
+        position: static;
+      }
+
+      .masthead-inner {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+
+      .masthead-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .masthead-inner {
+        padding: 0.75rem 1rem;
+      }
+
+      .page-shell {
+        padding: 1.25rem 1rem 3rem;
+      }
+
+      .brand-group {
+        flex-direction: column;
+        gap: 0.2rem;
+      }
+
+      .masthead-controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+      }
+
+      .segment-tabs {
+        width: 100%;
+        overflow-x: auto;
+        justify-content: space-between;
+      }
+
+      .segment-tab {
+        padding: 0.375rem 0.55rem;
+      }
+
+      .primary-cta {
+        width: 100%;
+        text-align: center;
+      }
+
+      .thread-row {
+        padding: 1.15rem 0 1.15rem 0.85rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead" id="masthead">
+    <div class="masthead-inner">
+      <div class="brand-group">
+        <span class="wordmark">Morning Brief</span>
+        <span class="edition-date" id="editionDate">Loading edition</span>
+      </div>
+      <div class="masthead-controls">
+        <div class="segment-tabs" role="tablist" aria-label="Filter inbox sections">
+          <button class="segment-tab" role="tab" aria-selected="true" data-filter="all">All</button>
+          <button class="segment-tab" role="tab" aria-selected="false" data-filter="urgent">Urgent</button>
+          <button class="segment-tab" role="tab" aria-selected="false" data-filter="action_required">Action</button>
+          <button class="segment-tab" role="tab" aria-selected="false" data-filter="technical_alert">Tech</button>
+          <button class="segment-tab" role="tab" aria-selected="false" data-filter="fyi">FYI</button>
+        </div>
+        <button class="primary-cta" id="runTriageBtn" type="button">Run triage</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="edition-lead" aria-labelledby="editionHeadline">
+      <h1 class="edition-headline" id="editionHeadline">Preparing your inbox brief</h1>
+      <p class="edition-summary" id="editionSummary">Fetching the latest triaged threads and priority analysis.</p>
+    </section>
+
+    <div class="content-grid">
+      <div class="stream-column" id="streamColumn" aria-live="polite"></div>
+
+      <aside class="brief-rail" aria-label="Edition overview">
+        <section class="rail-block">
+          <h2 class="rail-heading">Edition summary</h2>
+          <ul class="tally-list" id="tallyList"></ul>
+        </section>
+
+        <section class="rail-block" id="connectionsBlock" hidden>
+          <h2 class="rail-heading">Cross-thread notes</h2>
+          <ul class="rail-notes" id="connectionsList"></ul>
+        </section>
+
+        <section class="rail-block">
+          <h2 class="rail-heading">Muted senders</h2>
+          <ul class="muted-list" id="mutedList"></ul>
+        </section>
+
+        <section class="rail-block">
+          <p class="rail-meta" id="runMeta"></p>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const SAMPLE_DATA = {
+      is_sample: true,
+      muted_senders: [
+        { sender_email: "deals@retail-blast.example", reason: "Muted via Slack" },
+        { sender_email: "noreply@weekly-digest.example", reason: "Muted via Brief" }
+      ],
+      report: {
+        run_id: "sample-edition",
+        started_at: "2026-11-29T13:30:00Z",
+        completed_at: "2026-11-29T13:30:38Z",
+        timezone: "America/Los_Angeles",
+        total_threads_fetched: 12,
+        muted_skipped_count: 2,
+        briefing: {
+          headline: "Contract sign-off due by noon and two cycling club updates",
+          executive_summary: "One urgent vendor agreement needs your review before 12:00 PM PT, followed by an accounting follow-up on Q4 estimated taxes. Two Amazon return updates confirm your refund is issued, and PenVelo posted dates for the December year-end gathering.",
+          cross_thread_connections: [
+            "Both Amazon notifications refer to Order #112-7356695-0469834, moving from dropoff confirmation to an issued $98.61 advance refund.",
+            "The two PenVelo threads cover 2027 travel race subsidies and the December 14 end-of-year sponsor meeting."
+          ]
+        },
+        triaged_threads: [
+          {
+            category: "urgent",
+            confidence: 0.98,
+            summary: "Updated indemnity language on the Q4 MSA amendment requires signature before noon Pacific to avoid an automatic 12-month renewal.",
+            deep_review_model: "gemini-4-neon",
+            high_stakes_review: {
+              deadline: "Today, 12:00 PM PT",
+              action_items: [
+                "Verify cap on liability in Clause 4.2",
+                "Countersign via DocuSign before noon"
+              ],
+              risk_assessment: "Auto-renewal locks current pricing tier for another year if unsigned.",
+              suggested_next_step: "Draft a short confirmation reply and sign the updated PDF."
+            },
+            thread: {
+              thread_id: "sample-u1",
+              subject: "Final MSA Amendment for Countersignature",
+              sender: "Maya Lin",
+              sender_email: "maya.lin@northstar.example",
+              received_at: "2026-11-29T12:18:00Z",
+              gmail_url: "https://mail.google.com/mail/u/0/#inbox"
+            }
+          },
+          {
+            category: "action_required",
+            confidence: 0.92,
+            summary: "Stephen confirmed receipt of your 1099 worksheets and asked whether you want to schedule a 20-minute year-end tax planning call this Thursday.",
+            deep_analysis: {
+              deadline: "Thursday, Dec 3",
+              action_items: [
+                "Confirm Thursday 10:00 AM PT or propose an alternate slot"
+              ],
+              suggested_reply_points: [
+                "Thursday morning works well",
+                "Include estimated Q4 federal payment check"
+              ],
+              attachment_findings: [
+                "2026_Tax_Summary.pdf lists estimated Q4 payment due Jan 15"
+              ]
+            },
+            thread: {
+              thread_id: "sample-a1",
+              subject: "Re: Year-End Tax Planning and Q4 Estimates",
+              sender: "Stephen Morales, CPA",
+              sender_email: "stephen@moralescpa.example",
+              received_at: "2026-11-29T11:05:00Z",
+              gmail_url: "https://mail.google.com/mail/u/0/#inbox"
+            }
+          },
+          {
+            category: "technical_alert",
+            confidence: 0.95,
+            summary: "Advance refund of $98.61 issued for KitchenAid 5-Blade attachment return.",
+            tech_extraction: {
+              source_system: "Amazon Returns",
+              severity: "info",
+              repo_or_service: "Order #112-7356695-0469834",
+              error_or_event: "Advance refund of $98.61 processed to original payment method."
+            },
+            thread: {
+              thread_id: "sample-t1",
+              subject: "Advance refund issued for KitchenAid 5-Blade Attachment",
+              sender: "Amazon",
+              sender_email: "auto-confirm@amazon.example",
+              received_at: "2026-11-29T09:40:00Z",
+              gmail_url: "https://mail.google.com/mail/u/0/#inbox"
+            }
+          },
+          {
+            category: "fyi",
+            confidence: 0.88,
+            summary: "End-of-year member celebration and sponsor appreciation meeting is scheduled for Monday, December 14 at 6:30 PM.",
+            thread: {
+              thread_id: "sample-f1",
+              subject: "[penvelo] December meeting Monday December 14",
+              sender: "MaryAnn Levenson",
+              sender_email: "penvelo@cyclingclub.example",
+              received_at: "2026-11-29T08:15:00Z",
+              gmail_url: "https://mail.google.com/mail/u/0/#inbox"
+            }
+          },
+          {
+            category: "fyi",
+            confidence: 0.86,
+            summary: "Matt is collecting headcount for 2027 travel races and spring training camps to qualify for team budget subsidies.",
+            thread: {
+              thread_id: "sample-f2",
+              subject: "[penvelo] 2027 travel race interest",
+              sender: "Matt McNamara",
+              sender_email: "matt@cyclingclub.example",
+              received_at: "2026-11-29T07:50:00Z",
+              gmail_url: "https://mail.google.com/mail/u/0/#inbox"
+            }
+          },
+          {
+            category: "promo_noise",
+            confidence: 0.99,
+            summary: "Promotional announcement",
+            thread: {
+              thread_id: "sample-p1",
+              subject: "Weekend sale",
+              sender: "Store",
+              sender_email: "promo@store.example",
+              received_at: "2026-11-29T06:00:00Z"
+            }
+          }
+        ],
+        call_stats: [
+          { model: "gemini-3.5-flash-lite", prompt_tokens: 9400, completion_tokens: 1120 },
+          { model: "gemini-4-carbon", prompt_tokens: 4100, completion_tokens: 680 },
+          { model: "gemini-4-neon", prompt_tokens: 2800, completion_tokens: 490 }
+        ]
+      }
+    };
+
+    const SECTIONS = [
+      { key: "urgent", title: "Urgent", priorityLabel: "Urgent" },
+      { key: "action_required", title: "Action required", priorityLabel: "Action" },
+      { key: "technical_alert", title: "Technical and automated alerts", priorityLabel: "Alert" },
+      { key: "fyi", title: "For your information", priorityLabel: "FYI" }
+    ];
+
+    const state = {
+      data: null,
+      filter: "all",
+      resolved: {},
+      feedback: {}
+    };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const briefToken = urlParams.get("token") || "";
+
+    function apiHeaders() {
+      const h = { "Content-Type": "application/json" };
+      if (briefToken) h["X-Brief-Token"] = briefToken;
+      return h;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatTime(iso, tz) {
+      try {
+        return new Intl.DateTimeFormat("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: tz || "America/Los_Angeles",
+          timeZoneName: "short"
+        }).format(new Date(iso));
+      } catch {
+        return "";
+      }
+    }
+
+    function formatEditionDate(iso, tz) {
+      try {
+        return new Intl.DateTimeFormat("en-US", {
+          weekday: "long",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: tz || "America/Los_Angeles",
+          timeZoneName: "short"
+        }).format(new Date(iso));
+      } catch {
+        return "Latest edition";
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.classList.add("is-visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("is-visible"), 3400);
+    }
+
+    function renderThreadDetails(item) {
+      const points = [];
+      const hr = item.high_stakes_review;
+      const da = item.deep_analysis;
+      const te = item.tech_extraction;
+
+      if (hr) {
+        if (hr.deadline) points.push(["Deadline", hr.deadline]);
+        if (hr.action_items && hr.action_items.length) points.push(["Actions", hr.action_items.slice(0, 3).join("; ")]);
+        if (hr.risk_assessment) points.push(["Risk", hr.risk_assessment]);
+        if (hr.suggested_next_step) points.push(["Next step", hr.suggested_next_step]);
+      } else if (da) {
+        if (da.deadline) points.push(["Deadline", da.deadline]);
+        if (da.action_items && da.action_items.length) points.push(["Actions", da.action_items.slice(0, 3).join("; ")]);
+        if (da.suggested_reply_points && da.suggested_reply_points.length) {
+          points.push(["Reply points", da.suggested_reply_points.slice(0, 2).join("; ")]);
+        }
+        if (da.attachment_findings && da.attachment_findings.length) {
+          points.push(["Attachments", da.attachment_findings.slice(0, 2).join("; ")]);
+        }
+      } else if (te) {
+        points.push(["Source", `${te.source_system} (${te.severity})`]);
+        if (te.error_or_event) points.push(["Event", te.error_or_event]);
+      }
+
+      if (!points.length) return "";
+      const lis = points
+        .map(([k, v]) => `<li><span class="detail-key">${escapeHtml(k)}:</span> ${escapeHtml(v)}</li>`)
+        .join("");
+      return `<ul class="thread-details">${lis}</ul>`;
+    }
+
+    function normCat(cat) {
+      return String(cat || "").toLowerCase();
+    }
+
+    function renderThreadRow(item, tz, sectionDef) {
+      const tid = item.thread.thread_id;
+      const cat = normCat(item.category);
+      const gmailUrl = item.thread.gmail_url || `https://mail.google.com/mail/u/0/#inbox/${tid}`;
+      const timeStr = formatTime(item.thread.received_at, tz);
+      const resolvedStatus = state.resolved[tid];
+      const fb = state.feedback[tid];
+      const interactiveCat = cat !== "fyi";
+
+      const actionBarHtml = interactiveCat && !resolvedStatus ? `
+        <div class="action-bar">
+          <button class="action-btn is-accent" type="button" data-action="archive" data-tid="${escapeHtml(tid)}">Archive</button>
+          <button class="action-btn" type="button" data-action="draft_reply" data-tid="${escapeHtml(tid)}">Draft reply</button>
+          <button class="action-btn" type="button" data-action="task_event" data-tid="${escapeHtml(tid)}">Add task or event</button>
+          <button class="action-btn" type="button" data-action="mute" data-tid="${escapeHtml(tid)}" data-sender="${escapeHtml(item.thread.sender_email)}">Mute sender</button>
+          <button class="action-btn is-danger" type="button" data-action="delete" data-tid="${escapeHtml(tid)}">Delete</button>
+        </div>
+      ` : "";
+
+      const statusHtml = resolvedStatus
+        ? `<div class="action-status-line">${escapeHtml(resolvedStatus)}</div>`
+        : "";
+
+      const feedbackHtml = fb
+        ? `<div class="action-feedback ${fb.error ? "is-error" : ""}">${escapeHtml(fb.text)}</div>`
+        : "";
+
+      return `
+        <article class="thread-row cat-${escapeHtml(cat)} ${resolvedStatus ? "is-resolved" : ""}" data-tid="${escapeHtml(tid)}">
+          <div class="thread-meta">
+            <span class="thread-priority-label">${escapeHtml(sectionDef.priorityLabel)}</span>
+            <span>·</span>
+            <span class="thread-sender">${escapeHtml(item.thread.sender)}</span>
+            ${timeStr ? `<span>·</span><span>${escapeHtml(timeStr)}</span>` : ""}
+          </div>
+          <h3 class="thread-subject">
+            <a href="${escapeHtml(gmailUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.thread.subject)}</a>
+          </h3>
+          <p class="thread-summary">${escapeHtml(item.summary)}</p>
+          ${renderThreadDetails(item)}
+          ${actionBarHtml}
+          ${statusHtml}
+          ${feedbackHtml}
+        </article>
+      `;
+    }
+
+    function render() {
+      const { report, muted_senders: mutedSenders = [], is_sample: isSample } = state.data;
+      const tz = report.timezone || "America/Los_Angeles";
+      const threads = report.triaged_threads || [];
+
+      document.getElementById("editionDate").textContent = formatEditionDate(report.completed_at, tz);
+
+      const headlineEl = document.getElementById("editionHeadline");
+      const summaryEl = document.getElementById("editionSummary");
+
+      if (report.total_threads_fetched === 0) {
+        headlineEl.textContent = "Inbox zero for this edition";
+        summaryEl.textContent = "No new unread emails arrived since the previous triage run.";
+      } else if (report.briefing) {
+        headlineEl.textContent = report.briefing.headline;
+        summaryEl.textContent = report.briefing.executive_summary;
+      } else {
+        headlineEl.textContent = `${threads.length} threads triaged this morning`;
+        summaryEl.textContent = "Review prioritized items below and clear your inbox directly from this sheet.";
+      }
+
+      // Render stream sections
+      const streamEl = document.getElementById("streamColumn");
+      const visibleSections = SECTIONS.filter(sec => state.filter === "all" || state.filter === sec.key);
+      const sectionHtml = [];
+
+      for (const sec of visibleSections) {
+        const items = threads.filter(t => normCat(t.category) === sec.key);
+        if (!items.length) continue;
+        sectionHtml.push(`
+          <section class="stream-section">
+            <div class="section-header">
+              <h2 class="section-title">${escapeHtml(sec.title)}</h2>
+              <span class="section-count">${items.length} ${items.length === 1 ? "thread" : "threads"}</span>
+            </div>
+            ${items.map(item => renderThreadRow(item, tz, sec)).join("")}
+          </section>
+        `);
+      }
+
+      if (!sectionHtml.length) {
+        streamEl.innerHTML = `<div class="empty-state">No threads match the selected section.</div>`;
+      } else {
+        streamEl.innerHTML = sectionHtml.join("");
+      }
+
+      // Render right rail tallies
+      const counts = {
+        urgent: threads.filter(t => normCat(t.category) === "urgent").length,
+        action_required: threads.filter(t => normCat(t.category) === "action_required").length,
+        technical_alert: threads.filter(t => normCat(t.category) === "technical_alert").length,
+        fyi: threads.filter(t => normCat(t.category) === "fyi").length,
+        filtered: threads.filter(t => normCat(t.category) === "newsletter" || normCat(t.category) === "promo_noise").length + (report.muted_skipped_count || 0)
+      };
+
+      document.getElementById("tallyList").innerHTML = [
+        ["Urgent", counts.urgent],
+        ["Action required", counts.action_required],
+        ["Technical alerts", counts.technical_alert],
+        ["FYI", counts.fyi],
+        ["Filtered silently", counts.filtered]
+      ].map(([label, val]) => `
+        <li class="tally-item">
+          <span>${escapeHtml(label)}</span>
+          <span class="tally-value">${val}</span>
+        </li>
+      `).join("");
+
+      // Cross-thread connections
+      const conns = (report.briefing && report.briefing.cross_thread_connections) || [];
+      const connsBlock = document.getElementById("connectionsBlock");
+      if (conns.length) {
+        connsBlock.hidden = false;
+        document.getElementById("connectionsList").innerHTML = conns
+          .slice(0, 4)
+          .map(c => `<li>${escapeHtml(c)}</li>`)
+          .join("");
+      } else {
+        connsBlock.hidden = true;
+      }
+
+      // Muted senders
+      const mutedEl = document.getElementById("mutedList");
+      if (!mutedSenders.length) {
+        mutedEl.innerHTML = `<li class="rail-meta">No senders muted yet.</li>`;
+      } else {
+        mutedEl.innerHTML = mutedSenders.slice(0, 12).map(m => `
+          <li class="muted-row">
+            <span class="muted-email" title="${escapeHtml(m.sender_email)}">${escapeHtml(m.sender_email)}</span>
+            <button class="unmute-link" type="button" data-unmute="${escapeHtml(m.sender_email)}">Unmute</button>
+          </li>
+        `).join("");
+      }
+
+      // Footer run metadata
+      const stats = report.call_stats || [];
+      const totalTokens = stats.reduce((acc, s) => acc + (s.prompt_tokens || 0) + (s.completion_tokens || 0), 0);
+      const elapsedS = Math.max(0, (new Date(report.completed_at) - new Date(report.started_at)) / 1000);
+      const models = [...new Set(stats.map(s => s.model))].join(", ") || "none";
+      const modeNote = isSample
+        ? "Preview edition with sample threads. Pass your brief token or run triage to view live inbox data."
+        : `Run ${report.run_id} · ${totalTokens.toLocaleString()} tokens · ${elapsedS.toFixed(1)}s · ${models}`;
+      document.getElementById("runMeta").textContent = modeNote;
+    }
+
+    async function performAction(action, tid, senderEmail, btn) {
+      if (state.data.is_sample) {
+        if (action === "archive") {
+          state.resolved[tid] = "Archived and marked read";
+          showToast("Preview: thread archived");
+        } else if (action === "delete") {
+          state.resolved[tid] = "Moved to Gmail Trash";
+          showToast("Preview: moved to Trash");
+        } else if (action === "mute") {
+          state.resolved[tid] = `Muted ${senderEmail}`;
+          state.data.muted_senders.unshift({ sender_email: senderEmail, reason: "Muted via Brief" });
+          showToast(`Preview: muted ${senderEmail}`);
+        } else if (action === "draft_reply") {
+          state.feedback[tid] = { text: "Draft saved to Gmail Drafts (preview mode). Open Gmail Drafts to review and send." };
+          showToast("Preview: reply draft prepared");
+        } else if (action === "task_event") {
+          state.feedback[tid] = { text: "Added to Google Calendar / Tasks (preview mode)." };
+          showToast("Preview: task or event created");
+        }
+        render();
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/brief/action", {
+          method: "POST",
+          headers: apiHeaders(),
+          body: JSON.stringify({ action, thread_id: tid, sender_email: senderEmail || "" })
+        });
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.detail || "Action failed");
+
+        if (action === "archive" || action === "delete" || action === "mute") {
+          state.resolved[tid] = payload.status_badge || "Completed";
+          if (action === "mute" && senderEmail) {
+            state.data.muted_senders.unshift({ sender_email: senderEmail, reason: "Muted via Brief" });
+          }
+        } else {
+          state.feedback[tid] = { text: payload.slack_message || payload.status_badge || "Completed" };
+        }
+        showToast(payload.status_badge || "Done");
+      } catch (err) {
+        state.feedback[tid] = { error: true, text: err.message };
+        showToast("Action failed");
+      } finally {
+        render();
+      }
+    }
+
+    async function handleUnmute(email) {
+      if (state.data.is_sample) {
+        state.data.muted_senders = state.data.muted_senders.filter(m => m.sender_email !== email);
+        showToast(`Preview: unmuted ${email}`);
+        render();
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/brief/action", {
+          method: "POST",
+          headers: apiHeaders(),
+          body: JSON.stringify({ action: "unmute", sender_email: email })
+        });
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.detail || "Unmute failed");
+        state.data.muted_senders = state.data.muted_senders.filter(m => m.sender_email !== email);
+        showToast(`Unmuted ${email}`);
+        render();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function loadBrief() {
+      try {
+        const qs = briefToken ? `?token=${encodeURIComponent(briefToken)}` : "";
+        const res = await fetch(`/api/brief/latest${qs}`, { headers: apiHeaders() });
+        if (!res.ok) throw new Error("Fallback to sample");
+        const payload = await res.json();
+        if (!payload.report) {
+          state.data = { ...SAMPLE_DATA, muted_senders: payload.muted_senders || SAMPLE_DATA.muted_senders };
+        } else {
+          state.data = payload;
+        }
+      } catch {
+        state.data = SAMPLE_DATA;
+      }
+      render();
+    }
+
+    // Event delegation
+    document.querySelectorAll(".segment-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".segment-tab").forEach(t => t.setAttribute("aria-selected", "false"));
+        tab.setAttribute("aria-selected", "true");
+        state.filter = tab.dataset.filter;
+        render();
+      });
+    });
+
+    document.getElementById("streamColumn").addEventListener("click", ev => {
+      const btn = ev.target.closest("[data-action]");
+      if (!btn) return;
+      performAction(btn.dataset.action, btn.dataset.tid, btn.dataset.sender, btn);
+    });
+
+    document.getElementById("mutedList").addEventListener("click", ev => {
+      const btn = ev.target.closest("[data-unmute]");
+      if (!btn) return;
+      handleUnmute(btn.dataset.unmute);
+    });
+
+    document.getElementById("runTriageBtn").addEventListener("click", async ev => {
+      const btn = ev.currentTarget;
+      if (state.data && state.data.is_sample) {
+        showToast("Preview mode: configure token to trigger live Cloud Run triage");
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Starting...";
+      try {
+        const res = await fetch("/api/brief/trigger", { method: "POST", headers: apiHeaders() });
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.detail || "Could not trigger triage");
+        showToast("Triage run triggered. Refresh in a minute for the new edition.");
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run triage";
+      }
+    });
+
+    // Scrolled masthead separation
+    const masthead = document.getElementById("masthead");
+    window.addEventListener("scroll", () => {
+      masthead.classList.toggle("is-scrolled", window.scrollY > 8);
+    }, { passive: true });
+
+    loadBrief();
+  </script>
+</body>
+</html>

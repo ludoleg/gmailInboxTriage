@@ -29,9 +29,21 @@ class StateStore(Protocol):
 
     def list_muted_senders(self) -> list[MutedSender]: ...
 
+    def get_latest_report(self) -> TriageRunReport | None: ...
+
 
 def _normalize_email(email: str) -> str:
     return email.strip().lower()
+
+
+def _serialize_report_for_ui(report: TriageRunReport) -> dict[str, Any]:
+    """Serialize TriageRunReport to JSON-safe dict without binary attachment payloads."""
+    data = report.model_dump(mode="json")
+    for item in data.get("triaged_threads") or []:
+        thread = item.get("thread") or {}
+        for att in thread.get("attachments") or []:
+            att.pop("data_bytes", None)
+    return data
 
 
 class SQLiteStateStore:
@@ -73,6 +85,12 @@ class SQLiteStateStore:
                     sender_email TEXT PRIMARY KEY,
                     muted_at TEXT NOT NULL,
                     reason TEXT
+                );
+
+                CREATE TABLE IF NOT EXISTS latest_report (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    report_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
                 );
                 """
             )
@@ -133,6 +151,13 @@ class SQLiteStateStore:
                         report.run_id,
                     ),
                 )
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO latest_report (id, report_json, updated_at)
+                VALUES (1, ?, ?)
+                """,
+                (json.dumps(_serialize_report_for_ui(report)), now_iso),
+            )
 
     def mute_sender(self, sender_email: str, reason: str | None = None) -> None:
         norm = _normalize_email(sender_email)
@@ -172,6 +197,13 @@ class SQLiteStateStore:
             )
             for r in rows
         ]
+
+    def get_latest_report(self) -> TriageRunReport | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT report_json FROM latest_report WHERE id = 1").fetchone()
+        if row is None:
+            return None
+        return TriageRunReport.model_validate_json(row["report_json"])
 
 
 class FirestoreStateStore:
@@ -236,6 +268,7 @@ class FirestoreStateStore:
                 "total_prompt_tokens": report.total_prompt_tokens,
                 "total_completion_tokens": report.total_completion_tokens,
                 "stats": [s.model_dump(mode="json") for s in report.call_stats],
+                "report_json": json.dumps(_serialize_report_for_ui(report)),
             },
         )
         for item in report.triaged_threads:
@@ -305,6 +338,23 @@ class FirestoreStateStore:
                 )
         items.sort(key=lambda m: m.muted_at, reverse=True)
         return items
+
+    def get_latest_report(self) -> TriageRunReport | None:
+        from google.cloud.firestore_v1 import Query
+
+        docs = list(
+            self._db.collection(self.RUNS_COLLECTION)
+            .order_by("completed_at", direction=Query.DESCENDING)
+            .limit(1)
+            .stream()
+        )
+        if not docs:
+            return None
+        data = docs[0].to_dict() or {}
+        raw = data.get("report_json")
+        if not raw:
+            return None
+        return TriageRunReport.model_validate_json(raw)
 
 
 def create_state_store(settings: Settings, *, force_sqlite: bool = False) -> StateStore:

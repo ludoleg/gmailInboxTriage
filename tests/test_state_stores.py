@@ -121,6 +121,11 @@ class TestSQLiteStateStore:
         assert store.is_already_processed("thr-1", "msg-1b") is True
         assert store.is_already_processed("thr-1", "msg-1a") is False
 
+        latest = store.get_latest_report()
+        assert latest is not None
+        assert latest.run_id == "run-2"
+        assert len(latest.triaged_threads) == 1
+
     def test_watermark_clamped_at_zero(self, tmp_path: Path) -> None:
         store = SQLiteStateStore(tmp_path / "state.db")
         epoch_start = datetime(1970, 1, 1, 0, 1, 0, tzinfo=UTC)
