@@ -345,9 +345,14 @@ class TestBuildSlackPayloads:
             total_threads_fetched=0,
             muted_skipped_count=5,
         )
-        payloads = build_slack_payloads(report, interactive=True)
+        payloads = build_slack_payloads(
+            report,
+            interactive=True,
+            brief_url="https://bot.example.run.app/brief?token=abc",
+        )
         text = _all_block_text(payloads)
         assert "Muted skipped: 5" in text
+        assert "<https://bot.example.run.app/brief?token=abc|Open Web Brief>" in text
 
 
 class TestMarkCardActionInBlocks:

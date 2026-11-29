@@ -185,6 +185,9 @@ SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" --region "${REGION
 gcloud run services update "${SERVICE_NAME}" \
   --region "${REGION}" \
   --update-env-vars "CLOUD_RUN_SERVICE_URL=${SERVICE_URL}" >/dev/null
+gcloud run jobs update "${JOB_NAME}" \
+  --region "${REGION}" \
+  --update-env-vars "CLOUD_RUN_SERVICE_URL=${SERVICE_URL}" >/dev/null
 
 echo "==> 9. Scheduling daily 5:30 AM Pacific Cloud Scheduler trigger..."
 JOB_URI="https://${REGION}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${PROJECT_ID}/jobs/${JOB_NAME}:run"

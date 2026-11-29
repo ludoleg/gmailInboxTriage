@@ -152,10 +152,19 @@ def run(
     report.muted_skipped_count = muted_skipped
 
     interactive = settings.has_slack_bot
+    brief_url: str | None = None
+    if settings.cloud_run_service_url:
+        base = settings.cloud_run_service_url.rstrip("/")
+        brief_url = (
+            f"{base}/brief?token={settings.internal_task_secret}"
+            if settings.internal_task_secret
+            else f"{base}/brief"
+        )
     payloads = build_slack_payloads(
         report,
         mention_on_urgent=settings.slack_mention_on_urgent,
         interactive=interactive,
+        brief_url=brief_url,
     )
 
     if dry_run:

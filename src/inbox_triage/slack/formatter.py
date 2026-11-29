@@ -208,6 +208,7 @@ def build_slack_payloads(
     *,
     mention_on_urgent: str | None = None,
     interactive: bool = False,
+    brief_url: str | None = None,
 ) -> list[dict[str, Any]]:
     """Build one or more Slack Block Kit payloads (chunked to <= 50 blocks each)."""
     tz = ZoneInfo(report.timezone)
@@ -229,6 +230,8 @@ def build_slack_payloads(
         ctx = "0 model calls · GCP Cloud Run"
         if report.muted_skipped_count:
             ctx += f" · Muted skipped: {report.muted_skipped_count}"
+        if brief_url:
+            ctx += f" · <{brief_url}|Open Web Brief>"
         blocks.append(_context(ctx))
         return [{"text": f"Morning Inbox Triage ({date_label}): Inbox Zero", "blocks": blocks}]
 
@@ -309,6 +312,8 @@ def build_slack_payloads(
         f"Deep reviews: {report.deep_reviews_count}",
         f"Runtime: {elapsed_s:.1f}s",
     ]
+    if brief_url:
+        footer_parts.append(f"<{brief_url}|Open Web Brief>")
     blocks.append(_context(" · ".join(footer_parts)))
 
     fallback_text = (
