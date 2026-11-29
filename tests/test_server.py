@@ -18,6 +18,7 @@ from inbox_triage.pipeline.actions import ActionOutcome
 from inbox_triage.server import InternalActionPayload, create_app
 from inbox_triage.slack.formatter import (
     ACTION_ARCHIVE,
+    ACTION_DELETE,
     ACTION_DRAFT_REPLY,
     ACTION_MUTE_SENDER,
     ACTION_TASK_EVENT,
@@ -202,6 +203,41 @@ class TestSlackInteractions:
         updated_blocks = upd_args[3]
         assert not any(b.get("block_id") == "actions_thr-arch-1" for b in updated_blocks)
         assert any(b.get("block_id") == "status_thr-arch-1" for b in updated_blocks)
+
+    def test_delete_executes_synchronously_and_updates_blocks(
+        self, test_settings: Settings, tmp_path: Path
+    ) -> None:
+        cfg = _server_settings(test_settings)
+        actions = MagicMock()
+        actions.handle_delete.return_value = ActionOutcome(
+            action="delete",
+            status_badge="🗑️ Moved to Trash",
+            slack_message="🗑️ Moved thread to Gmail Trash.",
+            resource_id="thr-del-1",
+        )
+        bot = MagicMock()
+        app = create_app(
+            settings=cfg,
+            store=SQLiteStateStore(tmp_path / "state.db"),
+            action_service=actions,
+            slack_bot=bot,
+        )
+        client = TestClient(app)
+
+        body = _interaction_body(action_id=ACTION_DELETE, thread_id="thr-del-1")
+        resp = client.post(
+            "/slack/interactions",
+            content=body,
+            headers=_slack_headers(SIGNING_SECRET, body),
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["ok"] is True
+        actions.handle_delete.assert_called_once_with("thr-del-1")
+        bot.update_message.assert_called_once()
+        updated_blocks = bot.update_message.call_args.args[3]
+        assert not any(b.get("block_id") == "actions_thr-del-1" for b in updated_blocks)
+        assert any(b.get("block_id") == "status_thr-del-1" for b in updated_blocks)
 
     def test_mute_sender_executes_synchronously_updates_blocks_and_replies(
         self, test_settings: Settings, tmp_path: Path

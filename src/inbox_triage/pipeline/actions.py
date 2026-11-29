@@ -63,6 +63,16 @@ class ActionService:
             resource_id=thread_id,
         )
 
+    def handle_delete(self, thread_id: str) -> ActionOutcome:
+        """Move a Gmail thread to Trash."""
+        self.gmail.trash_thread(thread_id)
+        return ActionOutcome(
+            action="delete",
+            status_badge="🗑️ Moved to Trash",
+            slack_message=f"🗑️ Moved thread to Gmail Trash (<https://mail.google.com/mail/u/0/#trash/{thread_id}|view in Trash>).",
+            resource_id=thread_id,
+        )
+
     def handle_mute(self, sender_email: str, reason: str | None = None) -> ActionOutcome:
         """Add sender_email to the persistent muted-senders list."""
         norm = sender_email.strip().lower()

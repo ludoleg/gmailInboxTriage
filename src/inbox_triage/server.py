@@ -20,6 +20,7 @@ from inbox_triage.pipeline.actions import ActionService
 from inbox_triage.slack.client import SlackBotClient
 from inbox_triage.slack.formatter import (
     ACTION_ARCHIVE,
+    ACTION_DELETE,
     ACTION_DRAFT_REPLY,
     ACTION_MUTE_SENDER,
     ACTION_TASK_EVENT,
@@ -227,6 +228,15 @@ def create_app(
         # Fast synchronous actions (<500ms)
         if action_id == ACTION_ARCHIVE:
             outcome = actions.handle_archive(thread_id)
+            if bot is not None and channel_id and message_ts and blocks:
+                new_blocks = mark_card_action_in_blocks(
+                    blocks, thread_id, outcome.status_badge, remove_actions=True
+                )
+                bot.update_message(channel_id, message_ts, message_text, new_blocks)
+            return {"ok": True, "text": outcome.slack_message}
+
+        if action_id == ACTION_DELETE:
+            outcome = actions.handle_delete(thread_id)
             if bot is not None and channel_id and message_ts and blocks:
                 new_blocks = mark_card_action_in_blocks(
                     blocks, thread_id, outcome.status_badge, remove_actions=True

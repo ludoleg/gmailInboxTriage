@@ -13,6 +13,7 @@ MAX_SECTION_TEXT_CHARS = 2900
 MAX_HEADER_CHARS = 150
 
 ACTION_ARCHIVE = "triage_archive"
+ACTION_DELETE = "triage_delete"
 ACTION_DRAFT_REPLY = "triage_draft_reply"
 ACTION_TASK_EVENT = "triage_task_event"
 ACTION_MUTE_SENDER = "triage_mute_sender"
@@ -92,6 +93,13 @@ def _card_actions_block(item: TriagedThread) -> dict[str, Any]:
                 "type": "button",
                 "text": {"type": "plain_text", "text": "🔇 Mute Sender", "emoji": True},
                 "action_id": ACTION_MUTE_SENDER,
+                "value": val,
+            },
+            {
+                "type": "button",
+                "text": {"type": "plain_text", "text": "🗑️ Delete", "emoji": True},
+                "style": "danger",
+                "action_id": ACTION_DELETE,
                 "value": val,
             },
         ],

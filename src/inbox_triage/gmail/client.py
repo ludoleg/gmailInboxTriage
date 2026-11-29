@@ -353,6 +353,14 @@ class GmailClient:
         ).execute()
         logger.info("Archived and marked read Gmail thread %s.", thread_id)
 
+    def trash_thread(self, thread_id: str) -> None:
+        """Move a Gmail thread to Trash (recoverable for 30 days; uses gmail.modify scope)."""
+        self.service.users().threads().trash(
+            userId="me",
+            id=thread_id,
+        ).execute()
+        logger.info("Moved Gmail thread %s to Trash.", thread_id)
+
     def create_reply_draft(
         self,
         *,

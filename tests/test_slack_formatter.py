@@ -22,6 +22,7 @@ from inbox_triage.models import (
 from inbox_triage.slack.client import SlackBotClient, SlackWebhookClient
 from inbox_triage.slack.formatter import (
     ACTION_ARCHIVE,
+    ACTION_DELETE,
     ACTION_DRAFT_REPLY,
     ACTION_MUTE_SENDER,
     ACTION_TASK_EVENT,
@@ -310,11 +311,13 @@ class TestBuildSlackPayloads:
             ACTION_DRAFT_REPLY,
             ACTION_TASK_EVENT,
             ACTION_MUTE_SENDER,
+            ACTION_DELETE,
         ]
         for blk in action_blocks:
             elems = blk["elements"]
-            assert len(elems) == 4
+            assert len(elems) == 5
             assert [e["action_id"] for e in elems] == expected_action_ids
+            assert elems[-1]["style"] == "danger"
             for el in elems:
                 val = el["value"]
                 assert len(val) <= 2000

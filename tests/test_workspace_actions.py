@@ -50,6 +50,19 @@ class TestGmailClientWriteActions:
         )
         service.users.return_value.threads.return_value.modify.return_value.execute.assert_called_once()
 
+    def test_trash_thread_moves_thread_to_trash(self, test_settings: Settings) -> None:
+        service = MagicMock()
+        client = GmailClient(test_settings, service=service)
+
+        client.trash_thread("thr-trash-1")
+
+        service.users.return_value.threads.return_value.trash.assert_called_once_with(
+            userId="me",
+            id="thr-trash-1",
+        )
+        service.users.return_value.threads.return_value.trash.return_value.execute.assert_called_once()
+        service.users.return_value.threads.return_value.delete.assert_not_called()
+
     def test_create_reply_draft_builds_rfc2822_headers_and_never_sends(
         self, test_settings: Settings
     ) -> None:
@@ -282,6 +295,20 @@ class TestActionService:
         assert "Archived" in outcome.status_badge
         assert outcome.resource_id == "thr-abc"
         assert "https://mail.google.com/mail/u/0/#inbox/thr-abc" in outcome.slack_message
+
+    def test_handle_delete(self, test_settings: Settings, tmp_path: Path) -> None:
+        store = SQLiteStateStore(tmp_path / "state.db")
+        gmail = MagicMock(spec=GmailClient)
+        workspace = MagicMock(spec=GoogleWorkspaceClient)
+
+        svc = ActionService(settings=test_settings, store=store, gmail=gmail, workspace=workspace)
+        outcome = svc.handle_delete("thr-del-1")
+
+        gmail.trash_thread.assert_called_once_with("thr-del-1")
+        assert outcome.action == "delete"
+        assert "Trash" in outcome.status_badge
+        assert outcome.resource_id == "thr-del-1"
+        assert "https://mail.google.com/mail/u/0/#trash/thr-del-1" in outcome.slack_message
 
     def test_handle_mute_normalizes_and_persists_sender(
         self, test_settings: Settings, tmp_path: Path

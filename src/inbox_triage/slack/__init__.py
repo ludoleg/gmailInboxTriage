@@ -3,6 +3,7 @@
 from inbox_triage.slack.client import SlackBotClient, SlackWebhookClient
 from inbox_triage.slack.formatter import (
     ACTION_ARCHIVE,
+    ACTION_DELETE,
     ACTION_DRAFT_REPLY,
     ACTION_MUTE_SENDER,
     ACTION_TASK_EVENT,
@@ -13,6 +14,7 @@ from inbox_triage.slack.security import is_allowed_slack_user, verify_slack_sign
 
 __all__ = [
     "ACTION_ARCHIVE",
+    "ACTION_DELETE",
     "ACTION_DRAFT_REPLY",
     "ACTION_MUTE_SENDER",
     "ACTION_TASK_EVENT",
