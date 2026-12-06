@@ -1,7 +1,7 @@
 [project]
 name = "gmail-inbox-triage"
 version = "0.3.0"
-description = "Serverless GCP 5:30 AM PT Gmail inbox triage & interactive Slack bot using google-genai (Flash-Lite -> Gemini 4 Carbon -> Gemini 4 Neon), Cloud Run Jobs & Services, Cloud Tasks, Firestore, and Google Workspace."
+description = "Serverless GCP 5:30 AM PT Gmail inbox triage & Morning Brief web app using google-genai (Flash-Lite -> Gemini 4 Carbon -> Gemini 4 Neon), Cloud Run Jobs & Services, Firestore, ntfy.sh, and Google Workspace."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -12,12 +12,10 @@ dependencies = [
     "google-auth-oauthlib>=1.2.1",
     "google-cloud-firestore>=2.19.0",
     "google-cloud-run>=0.10.0",
-    "google-cloud-tasks>=2.16.0",
     "google-genai>=1.10.0",
     "httpx>=0.28.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
-    "python-multipart>=0.0.18",
     "rich>=13.9.0",
     "typer>=0.15.0",
     "uvicorn[standard]>=0.32.0",

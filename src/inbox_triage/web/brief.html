@@ -707,7 +707,7 @@
     const SAMPLE_DATA = {
       is_sample: true,
       muted_senders: [
-        { sender_email: "deals@retail-blast.example", reason: "Muted via Slack" },
+        { sender_email: "deals@retail-blast.example", reason: "Muted via Brief" },
         { sender_email: "noreply@weekly-digest.example", reason: "Muted via Brief" }
       ],
       report: {
@@ -1137,7 +1137,7 @@
             state.data.muted_senders.unshift({ sender_email: senderEmail, reason: "Muted via Brief" });
           }
         } else {
-          state.feedback[tid] = { text: payload.slack_message || payload.status_badge || "Completed" };
+          state.feedback[tid] = { text: payload.message || payload.status_badge || "Completed" };
         }
         showToast(payload.status_badge || "Done");
       } catch (err) {

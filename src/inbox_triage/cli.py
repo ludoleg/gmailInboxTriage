@@ -1,4 +1,4 @@
-"""Typer CLI entry point for serverless GCP Gmail Inbox Triage & interactive Slack bot."""
+"""Typer CLI entry point for serverless GCP Gmail Inbox Triage & Morning Brief."""
 
 from __future__ import annotations
 
@@ -16,13 +16,11 @@ from inbox_triage.gmail.client import GmailClient
 from inbox_triage.llm.router import GenAIRouter
 from inbox_triage.notify.ntfy import NtfyClient
 from inbox_triage.pipeline.orchestrator import TriageOrchestrator
-from inbox_triage.slack.client import SlackBotClient, SlackWebhookClient
-from inbox_triage.slack.formatter import build_slack_payloads
 from inbox_triage.state import create_state_store
 
 app = typer.Typer(
     name="triage",
-    help="Serverless GCP 5:30 AM Pacific Gmail Inbox Triage & Interactive Slack Bot.",
+    help="Serverless GCP 5:30 AM Pacific Gmail Inbox Triage & Morning Brief.",
     no_args_is_help=True,
 )
 console = Console()
@@ -59,9 +57,9 @@ def auth(
 def check_health(
     local_state: bool = typer.Option(False, "--local-state", help="Check local SQLite store instead of Firestore."),
 ) -> None:
-    """Verify GenAI backend, state store, Workspace OAuth credentials, and Slack config."""
+    """Verify GenAI backend, state store, Workspace OAuth credentials, and ntfy config."""
     settings = Settings()
-    table = Table(title="Gmail Inbox Triage (GCP Phase 2) — Health Check")
+    table = Table(title="Gmail Inbox Triage — Health Check")
     table.add_column("Component", style="bold")
     table.add_column("Status")
     table.add_column("Details")
@@ -100,16 +98,7 @@ def check_health(
     except Exception as exc:  # noqa: BLE001
         table.add_row("Workspace OAuth", "[red]NOT READY[/red]", str(exc))
 
-    # 4. Slack Delivery
-    if settings.has_slack_bot:
-        sig_note = "signing_secret=set" if settings.slack_signing_secret else "signing_secret=MISSING"
-        table.add_row("Slack Bot", "[green]INTERACTIVE[/green]", f"channel={settings.slack_channel_id} | {sig_note}")
-    elif settings.slack_webhook_url:
-        table.add_row("Slack Webhook", "[yellow]FALLBACK[/yellow]", "Push-only webhook (set SLACK_BOT_TOKEN + SLACK_CHANNEL_ID for buttons)")
-    else:
-        table.add_row("Slack Delivery", "[dim]DISABLED[/dim]", "Optional (using ntfy/Web Brief)")
-
-    # 5. ntfy Push Notifications
+    # 4. ntfy Push Notifications
     if settings.has_ntfy:
         table.add_row("ntfy Push", "[green]READY[/green]", f"{settings.ntfy_server_url}/{settings.ntfy_topic}")
     else:
@@ -120,7 +109,7 @@ def check_health(
 
 @app.command()
 def run(
-    dry_run: bool = typer.Option(False, "--dry-run", help="Preview digest locally without posting to Slack or saving watermark."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Preview report locally without saving watermark or sending push alerts."),
     since_hours: int | None = typer.Option(None, "--since-hours", help="Override lookback window in hours."),
     ignore_watermark: bool = typer.Option(False, "--ignore-watermark", help="Re-triage even if thread was previously processed."),
     local_state: bool = typer.Option(False, "--local-state", help="Use local SQLite instead of Firestore."),
@@ -170,7 +159,6 @@ def run(
         report = orchestrator.run(threads)
         report.muted_skipped_count = muted_skipped
 
-        interactive = settings.has_slack_bot
         brief_url: str | None = None
         if settings.cloud_run_service_url:
             base = settings.cloud_run_service_url.rstrip("/")
@@ -179,43 +167,20 @@ def run(
                 if settings.internal_task_secret
                 else f"{base}/brief"
             )
-        payloads = build_slack_payloads(
-            report,
-            mention_on_urgent=settings.slack_mention_on_urgent,
-            interactive=interactive,
-            brief_url=brief_url,
-        )
 
         if dry_run:
-            console.print("\n[bold yellow]DRY RUN — Slack Payload Preview:[/bold yellow]")
-            console.print_json(json.dumps(payloads, indent=2))
+            console.print("\n[bold yellow]DRY RUN — Triage Report Preview:[/bold yellow]")
+            console.print_json(json.dumps(report.model_dump(mode="json"), indent=2))
             return
-
-        has_slack = settings.has_slack_bot or bool(settings.slack_webhook_url)
-        if not has_slack and ntfy_client is None:
-            raise typer.BadParameter(
-                "Configure NTFY_TOPIC and/or Slack credentials, or use --dry-run."
-            )
 
         # Persist latest report BEFORE pushing notifications so /brief is fresh on tap
         store.record_run(report)
 
-        delivered: list[str] = []
         if ntfy_client is not None:
             ntfy_client.send_brief_notification(report, brief_url=brief_url)
-            delivered.append("ntfy")
-
-        if settings.has_slack_bot:
-            assert settings.slack_bot_token and settings.slack_channel_id
-            SlackBotClient(settings.slack_bot_token).post_payloads(settings.slack_channel_id, payloads)
-            delivered.append("Slack bot")
-        elif settings.slack_webhook_url:
-            SlackWebhookClient(settings.slack_webhook_url).post_payloads(payloads)
-            delivered.append("Slack webhook")
-
-        console.print(
-            f"[green]Done![/green] Saved run {report.run_id} and delivered via {', '.join(delivered)}."
-        )
+            console.print(f"[green]Done![/green] Saved run {report.run_id} and delivered via ntfy.")
+        else:
+            console.print(f"[green]Done![/green] Saved run {report.run_id} (ntfy not configured).")
     except Exception as exc:
         if ntfy_client is not None and not dry_run:
             try:
@@ -231,7 +196,7 @@ def serve(
     port: int = typer.Option(8080, "--port", help="HTTP port for Cloud Run Service."),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging."),
 ) -> None:
-    """Start the FastAPI server handling Slack button interactions and /triage slash commands."""
+    """Start the FastAPI server serving the Morning Brief web UI and action API."""
     import uvicorn
 
     from inbox_triage.server import create_app
@@ -244,7 +209,7 @@ def serve(
 def muted(
     local_state: bool = typer.Option(False, "--local-state", help="Inspect local SQLite instead of Firestore."),
 ) -> None:
-    """List senders muted via Slack or CLI."""
+    """List senders muted via Morning Brief or CLI."""
     settings = Settings()
     store = create_state_store(settings, force_sqlite=local_state)
     items = store.list_muted_senders()

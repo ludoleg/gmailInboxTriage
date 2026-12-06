@@ -294,7 +294,7 @@ class TestActionService:
         assert outcome.action == "archive"
         assert "Archived" in outcome.status_badge
         assert outcome.resource_id == "thr-abc"
-        assert "https://mail.google.com/mail/u/0/#inbox/thr-abc" in outcome.slack_message
+        assert "https://mail.google.com/mail/u/0/#inbox/thr-abc" in outcome.message
 
     def test_handle_delete(self, test_settings: Settings, tmp_path: Path) -> None:
         store = SQLiteStateStore(tmp_path / "state.db")
@@ -308,7 +308,7 @@ class TestActionService:
         assert outcome.action == "delete"
         assert "Trash" in outcome.status_badge
         assert outcome.resource_id == "thr-del-1"
-        assert "https://mail.google.com/mail/u/0/#trash/thr-del-1" in outcome.slack_message
+        assert "https://mail.google.com/mail/u/0/#trash/thr-del-1" in outcome.message
 
     def test_handle_mute_normalizes_and_persists_sender(
         self, test_settings: Settings, tmp_path: Path
@@ -324,7 +324,7 @@ class TestActionService:
         assert outcome.action == "mute"
         assert outcome.resource_id == "promo@deals.example"
         assert "promo@deals.example" in outcome.status_badge
-        assert "/triage unmute promo@deals.example" in outcome.slack_message
+        assert "promo@deals.example" in outcome.message
 
     def test_handle_draft_reply_uses_gemini_4_neon_and_saves_draft(
         self, test_settings: Settings, tmp_path: Path
@@ -385,9 +385,9 @@ class TestActionService:
         assert outcome.status_badge == "📝 Draft saved"
         assert outcome.resource_id == "draft-77"
         assert outcome.link_url == "https://mail.google.com/mail/u/0/#drafts?compose=msg-77"
-        assert "not sent" in outcome.slack_message
-        assert "Open Draft in Gmail" in outcome.slack_message
-        assert "Confirm exact sign-off date before sending" in outcome.slack_message
+        assert "not sent" in outcome.message
+        assert "Open Draft in Gmail" in outcome.message
+        assert "Confirm exact sign-off date before sending" in outcome.message
 
     def test_handle_create_task_or_event_calendar_event_via_gemini_4_carbon(
         self, test_settings: Settings, tmp_path: Path
@@ -445,8 +445,8 @@ class TestActionService:
         assert outcome.status_badge == "📅 Added to Calendar"
         assert outcome.resource_id == "evt-900"
         assert outcome.link_url == "https://calendar.google.com/event?eid=evt-900"
-        assert "Flight SFO -> JFK" in outcome.slack_message
-        assert "SFO Terminal 2" in outcome.slack_message
+        assert "Flight SFO -> JFK" in outcome.message
+        assert "SFO Terminal 2" in outcome.message
 
     def test_handle_create_task_or_event_google_task_via_gemini_4_carbon(
         self, test_settings: Settings, tmp_path: Path
@@ -498,5 +498,5 @@ class TestActionService:
         assert outcome.status_badge == "☑️ Added to Tasks"
         assert outcome.resource_id == "task-333"
         assert outcome.link_url == "https://tasks.google.com/"
-        assert "Approve vendor invoice #8812" in outcome.slack_message
-        assert "2026-04-25" in outcome.slack_message
+        assert "Approve vendor invoice #8812" in outcome.message
+        assert "2026-04-25" in outcome.message

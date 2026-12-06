@@ -20,17 +20,17 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ActionOutcome:
-    """Structured result returned by an interactive Slack action."""
+    """Structured result returned by an interactive Morning Brief action."""
 
     action: str
     status_badge: str
-    slack_message: str
+    message: str
     link_url: str | None = None
     resource_id: str | None = None
 
 
 class ActionService:
-    """Executes the four interactive Slack actions against Gmail, Workspace, Firestore, and Gemini."""
+    """Executes interactive triage actions against Gmail, Workspace, Firestore, and Gemini."""
 
     def __init__(
         self,
@@ -59,7 +59,7 @@ class ActionService:
         return ActionOutcome(
             action="archive",
             status_badge="✅ Archived & marked read",
-            slack_message=f"✅ Archived and marked read (<https://mail.google.com/mail/u/0/#inbox/{thread_id}|view thread>).",
+            message=f"✅ Archived and marked read (https://mail.google.com/mail/u/0/#inbox/{thread_id}).",
             resource_id=thread_id,
         )
 
@@ -69,21 +69,18 @@ class ActionService:
         return ActionOutcome(
             action="delete",
             status_badge="🗑️ Moved to Trash",
-            slack_message=f"🗑️ Moved thread to Gmail Trash (<https://mail.google.com/mail/u/0/#trash/{thread_id}|view in Trash>).",
+            message=f"🗑️ Moved thread to Gmail Trash (https://mail.google.com/mail/u/0/#trash/{thread_id}).",
             resource_id=thread_id,
         )
 
     def handle_mute(self, sender_email: str, reason: str | None = None) -> ActionOutcome:
         """Add sender_email to the persistent muted-senders list."""
         norm = sender_email.strip().lower()
-        self.store.mute_sender(norm, reason=reason or "Muted via Slack button")
+        self.store.mute_sender(norm, reason=reason or "Muted via Morning Brief")
         return ActionOutcome(
             action="mute",
             status_badge=f"🔇 Muted `{norm}`",
-            slack_message=(
-                f"🔇 Future emails from `{norm}` will be filtered automatically. "
-                f"Undo anytime with `/triage unmute {norm}`."
-            ),
+            message=f"🔇 Future emails from `{norm}` will be filtered automatically.",
             resource_id=norm,
         )
 
@@ -119,19 +116,19 @@ class ActionService:
             preview = preview[:899].rstrip() + "…"
 
         lines = [
-            f"📝 *Reply draft saved to Gmail Drafts* (not sent) — <{draft_url}|Open Draft in Gmail>",
-            f"*To:* `{thread.sender_email}`  ·  *Subject:* {draft_res.subject}",
-            f"*Tone:* {draft_res.tone_note}",
-            f"```{preview}```",
+            f"📝 Reply draft saved to Gmail Drafts (not sent) — Open Draft in Gmail: {draft_url}",
+            f"To: {thread.sender_email}  ·  Subject: {draft_res.subject}",
+            f"Tone: {draft_res.tone_note}",
+            f"\n{preview}",
         ]
         if draft_res.open_questions:
             qs = "\n".join(f"• {q}" for q in draft_res.open_questions[:4])
-            lines.append(f"*Double-check before sending:*\n{qs}")
+            lines.append(f"Double-check before sending:\n{qs}")
 
         return ActionOutcome(
             action="draft_reply",
             status_badge="📝 Draft saved",
-            slack_message="\n".join(lines),
+            message="\n".join(lines),
             link_url=draft_url,
             resource_id=draft_id,
         )
@@ -165,29 +162,29 @@ class ActionService:
         if spec.kind == "calendar_event":
             event_id, link = self.workspace.create_calendar_event(spec)
             when = f"{spec.start_iso or 'TBD'} → {spec.end_iso or '+1h'}"
-            loc = f"\n*Location:* {spec.location}" if spec.location else ""
+            loc = f"\nLocation: {spec.location}" if spec.location else ""
             msg = (
-                f"📅 *Google Calendar event created* — <{link}|Open in Calendar>\n"
-                f"*{spec.title}*\n*When:* `{when}`{loc}"
+                f"📅 Google Calendar event created — {link}\n"
+                f"{spec.title}\nWhen: {when}{loc}"
             )
             return ActionOutcome(
                 action="calendar_event",
                 status_badge="📅 Added to Calendar",
-                slack_message=msg,
+                message=msg,
                 link_url=link,
                 resource_id=event_id,
             )
 
         task_id, link = self.workspace.create_google_task(spec)
-        due = f"\n*Due:* `{spec.due_date}`" if spec.due_date else ""
+        due = f"\nDue: {spec.due_date}" if spec.due_date else ""
         msg = (
-            f"☑️ *Google Task created* — <{link}|Open Google Tasks>\n"
-            f"*{spec.title}*{due}"
+            f"☑️ Google Task created — {link}\n"
+            f"{spec.title}{due}"
         )
         return ActionOutcome(
             action="google_task",
             status_badge="☑️ Added to Tasks",
-            slack_message=msg,
+            message=msg,
             link_url=link,
             resource_id=task_id,
         )

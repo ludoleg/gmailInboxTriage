@@ -277,12 +277,12 @@ class TestFirestoreStateStore:
             store.mute_sender("   ")
 
         # mute_sender normalizes email and writes to triage_muted_senders
-        store.mute_sender("  Noisy@Vendor.EXAMPLE  ", reason="Slack button")
+        store.mute_sender("  Noisy@Vendor.EXAMPLE  ", reason="Brief button")
         mock_db.collection.assert_called_with("triage_muted_senders")
         muted_col.document.assert_called_with("noisy@vendor.example")
         set_payload = doc_ref.set.call_args.args[0]
         assert set_payload["sender_email"] == "noisy@vendor.example"
-        assert set_payload["reason"] == "Slack button"
+        assert set_payload["reason"] == "Brief button"
         assert isinstance(set_payload["muted_at"], str)
 
         # get_muted_senders & list_muted_senders parse streamed docs and sort descending

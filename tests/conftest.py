@@ -160,8 +160,6 @@ def test_settings(tmp_path: Path) -> Settings:
         GMAIL_TOKEN_JSON=None,
         GMAIL_CREDENTIALS_PATH=tmp_path / "credentials.json",
         GMAIL_TOKEN_PATH=tmp_path / "token.json",
-        SLACK_WEBHOOK_URL="https://hooks.slack.com/services/T000/B000/XXXX",
-        SLACK_MENTION_ON_URGENT=None,
     )
 
 
