@@ -14,6 +14,7 @@ from inbox_triage.config import Settings
 from inbox_triage.gmail.auth import get_gmail_credentials, run_oauth_flow
 from inbox_triage.gmail.client import GmailClient
 from inbox_triage.llm.router import GenAIRouter
+from inbox_triage.notify.ntfy import NtfyClient
 from inbox_triage.pipeline.orchestrator import TriageOrchestrator
 from inbox_triage.slack.client import SlackBotClient, SlackWebhookClient
 from inbox_triage.slack.formatter import build_slack_payloads
@@ -106,7 +107,13 @@ def check_health(
     elif settings.slack_webhook_url:
         table.add_row("Slack Webhook", "[yellow]FALLBACK[/yellow]", "Push-only webhook (set SLACK_BOT_TOKEN + SLACK_CHANNEL_ID for buttons)")
     else:
-        table.add_row("Slack Delivery", "[red]MISSING[/red]", "Set SLACK_BOT_TOKEN+SLACK_CHANNEL_ID or SLACK_WEBHOOK_URL")
+        table.add_row("Slack Delivery", "[dim]DISABLED[/dim]", "Optional (using ntfy/Web Brief)")
+
+    # 5. ntfy Push Notifications
+    if settings.has_ntfy:
+        table.add_row("ntfy Push", "[green]READY[/green]", f"{settings.ntfy_server_url}/{settings.ntfy_topic}")
+    else:
+        table.add_row("ntfy Push", "[dim]UNSET[/dim]", "Set NTFY_TOPIC for mobile push alerts")
 
     console.print(table)
 
@@ -119,74 +126,103 @@ def run(
     local_state: bool = typer.Option(False, "--local-state", help="Use local SQLite instead of Firestore."),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable debug logging."),
 ) -> None:
-    """Fetch unread Gmail threads, filter muted senders, triage across 3-tier Gemini, and post to Slack."""
+    """Fetch unread Gmail threads, filter muted senders, triage across 3-tier Gemini, and deliver Morning Brief."""
     _configure_logging(verbose)
     settings = Settings()
-    store = create_state_store(settings, force_sqlite=local_state)
-    gmail = GmailClient(settings)
-    router = GenAIRouter(settings)
-    orchestrator = TriageOrchestrator(settings=settings, router=router)
 
-    if since_hours is not None:
-        after_epoch = int((datetime.now(UTC) - timedelta(hours=since_hours)).timestamp())
-    else:
-        after_epoch = store.get_watermark_epoch(default_lookback_hours=settings.default_lookback_hours)
-
-    fetched = gmail.fetch_unread_threads(after_epoch=after_epoch)
-    candidates = (
-        fetched
-        if ignore_watermark
-        else [t for t in fetched if not store.is_already_processed(t.thread_id, t.last_message_id)]
-    )
-
-    muted_senders = store.get_muted_senders()
-    threads = [t for t in candidates if t.sender_email.lower() not in muted_senders]
-    muted_skipped = len(candidates) - len(threads)
-
-    console.print(
-        f"Fetched [bold]{len(fetched)}[/bold] unread thread(s); "
-        f"[bold]{len(threads)}[/bold] to triage ([dim]{muted_skipped} muted skipped[/dim])."
-    )
-
-    report = orchestrator.run(threads)
-    report.muted_skipped_count = muted_skipped
-
-    interactive = settings.has_slack_bot
-    brief_url: str | None = None
-    if settings.cloud_run_service_url:
-        base = settings.cloud_run_service_url.rstrip("/")
-        brief_url = (
-            f"{base}/brief?token={settings.internal_task_secret}"
-            if settings.internal_task_secret
-            else f"{base}/brief"
+    ntfy_client: NtfyClient | None = (
+        NtfyClient(
+            settings.ntfy_topic,
+            server_url=settings.ntfy_server_url,
+            token=settings.ntfy_token,
         )
-    payloads = build_slack_payloads(
-        report,
-        mention_on_urgent=settings.slack_mention_on_urgent,
-        interactive=interactive,
-        brief_url=brief_url,
+        if settings.has_ntfy and settings.ntfy_topic
+        else None
     )
 
-    if dry_run:
-        console.print("\n[bold yellow]DRY RUN — Slack Payload Preview:[/bold yellow]")
-        console.print_json(json.dumps(payloads, indent=2))
-        return
+    try:
+        store = create_state_store(settings, force_sqlite=local_state)
+        gmail = GmailClient(settings)
+        router = GenAIRouter(settings)
+        orchestrator = TriageOrchestrator(settings=settings, router=router)
 
-    if settings.has_slack_bot:
-        assert settings.slack_bot_token and settings.slack_channel_id
-        SlackBotClient(settings.slack_bot_token).post_payloads(settings.slack_channel_id, payloads)
-    elif settings.slack_webhook_url:
-        SlackWebhookClient(settings.slack_webhook_url).post_payloads(payloads)
-    else:
-        raise typer.BadParameter(
-            "Configure SLACK_BOT_TOKEN + SLACK_CHANNEL_ID (or SLACK_WEBHOOK_URL), or use --dry-run."
+        if since_hours is not None:
+            after_epoch = int((datetime.now(UTC) - timedelta(hours=since_hours)).timestamp())
+        else:
+            after_epoch = store.get_watermark_epoch(default_lookback_hours=settings.default_lookback_hours)
+
+        fetched = gmail.fetch_unread_threads(after_epoch=after_epoch)
+        candidates = (
+            fetched
+            if ignore_watermark
+            else [t for t in fetched if not store.is_already_processed(t.thread_id, t.last_message_id)]
         )
 
-    store.record_run(report)
-    console.print(
-        f"[green]Done![/green] Sent {len(payloads)} Slack message(s) "
-        f"({'interactive bot' if interactive else 'webhook'}) and saved run {report.run_id}."
-    )
+        muted_senders = store.get_muted_senders()
+        threads = [t for t in candidates if t.sender_email.lower() not in muted_senders]
+        muted_skipped = len(candidates) - len(threads)
+
+        console.print(
+            f"Fetched [bold]{len(fetched)}[/bold] unread thread(s); "
+            f"[bold]{len(threads)}[/bold] to triage ([dim]{muted_skipped} muted skipped[/dim])."
+        )
+
+        report = orchestrator.run(threads)
+        report.muted_skipped_count = muted_skipped
+
+        interactive = settings.has_slack_bot
+        brief_url: str | None = None
+        if settings.cloud_run_service_url:
+            base = settings.cloud_run_service_url.rstrip("/")
+            brief_url = (
+                f"{base}/brief?token={settings.internal_task_secret}"
+                if settings.internal_task_secret
+                else f"{base}/brief"
+            )
+        payloads = build_slack_payloads(
+            report,
+            mention_on_urgent=settings.slack_mention_on_urgent,
+            interactive=interactive,
+            brief_url=brief_url,
+        )
+
+        if dry_run:
+            console.print("\n[bold yellow]DRY RUN — Slack Payload Preview:[/bold yellow]")
+            console.print_json(json.dumps(payloads, indent=2))
+            return
+
+        has_slack = settings.has_slack_bot or bool(settings.slack_webhook_url)
+        if not has_slack and ntfy_client is None:
+            raise typer.BadParameter(
+                "Configure NTFY_TOPIC and/or Slack credentials, or use --dry-run."
+            )
+
+        # Persist latest report BEFORE pushing notifications so /brief is fresh on tap
+        store.record_run(report)
+
+        delivered: list[str] = []
+        if ntfy_client is not None:
+            ntfy_client.send_brief_notification(report, brief_url=brief_url)
+            delivered.append("ntfy")
+
+        if settings.has_slack_bot:
+            assert settings.slack_bot_token and settings.slack_channel_id
+            SlackBotClient(settings.slack_bot_token).post_payloads(settings.slack_channel_id, payloads)
+            delivered.append("Slack bot")
+        elif settings.slack_webhook_url:
+            SlackWebhookClient(settings.slack_webhook_url).post_payloads(payloads)
+            delivered.append("Slack webhook")
+
+        console.print(
+            f"[green]Done![/green] Saved run {report.run_id} and delivered via {', '.join(delivered)}."
+        )
+    except Exception as exc:
+        if ntfy_client is not None and not dry_run:
+            try:
+                ntfy_client.send_error_notification(str(exc))
+            except Exception:  # noqa: BLE001
+                logging.getLogger(__name__).exception("Failed to send ntfy error alert.")
+        raise
 
 
 @app.command()

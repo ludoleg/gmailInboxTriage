@@ -67,13 +67,18 @@ class Settings(BaseSettings):
     gmail_max_threads: int = Field(default=60, alias="GMAIL_MAX_THREADS")
     default_lookback_hours: int = Field(default=24, alias="DEFAULT_LOOKBACK_HOURS")
 
-    # Slack Delivery & Interactivity
+    # Slack Delivery & Interactivity (optional)
     slack_bot_token: str | None = Field(default=None, alias="SLACK_BOT_TOKEN")
     slack_channel_id: str | None = Field(default=None, alias="SLACK_CHANNEL_ID")
     slack_signing_secret: str | None = Field(default=None, alias="SLACK_SIGNING_SECRET")
     slack_allowed_user_ids: str = Field(default="", alias="SLACK_ALLOWED_USER_IDS")
     slack_webhook_url: str | None = Field(default=None, alias="SLACK_WEBHOOK_URL")
     slack_mention_on_urgent: str | None = Field(default=None, alias="SLACK_MENTION_ON_URGENT")
+
+    # Mobile Push Notifications (ntfy.sh -> Web Brief)
+    ntfy_topic: str | None = Field(default=None, alias="NTFY_TOPIC")
+    ntfy_server_url: str = Field(default="https://ntfy.sh", alias="NTFY_SERVER_URL")
+    ntfy_token: str | None = Field(default=None, alias="NTFY_TOKEN")
 
     @field_validator("timezone")
     @classmethod
@@ -92,3 +97,7 @@ class Settings(BaseSettings):
     @property
     def has_slack_bot(self) -> bool:
         return bool(self.slack_bot_token and self.slack_channel_id)
+
+    @property
+    def has_ntfy(self) -> bool:
+        return bool(self.ntfy_topic and self.ntfy_topic.strip())

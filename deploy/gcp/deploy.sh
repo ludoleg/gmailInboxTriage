@@ -133,6 +133,14 @@ elif ! gcloud secrets describe "internal-task-secret" >/dev/null 2>&1; then
 fi
 SECRET_FLAGS="${SECRET_FLAGS},INTERNAL_TASK_SECRET=internal-task-secret:latest"
 
+# Auto-generate private ntfy.sh topic if it does not exist yet
+if [[ -n "${NTFY_TOPIC:-}" ]]; then
+  upsert_secret "ntfy-topic" "${NTFY_TOPIC}"
+elif ! gcloud secrets describe "ntfy-topic" >/dev/null 2>&1; then
+  upsert_secret "ntfy-topic" "gmail-brief-$(python3 -c 'import secrets; print(secrets.token_hex(12))')"
+fi
+SECRET_FLAGS="${SECRET_FLAGS},NTFY_TOPIC=ntfy-topic:latest"
+
 if [[ "${USE_VERTEXAI}" != "true" ]]; then
   if [[ -n "${GEMINI_API_KEY:-}" ]]; then
     upsert_secret "gemini-api-key" "${GEMINI_API_KEY}"
